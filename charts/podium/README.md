@@ -13,7 +13,7 @@ state lives; nothing moves from one to the other.
 
 | | |
 | -- | -- |
-| Image | `ghcr.io/soltihq/podium`, the chart's `appVersion` (`v0.0.1-rc.3`, the first podium release with workload types) unless `image.tag` or `image.digest` says otherwise. `v0.0.1-rc.2` is the first with both modes, `podium drop-schema` and `podium schema export`. Older images lack them |
+| Image | `ghcr.io/soltihq/podium`, the chart's `appVersion` (`v0.0.1-rc.4`) unless `image.tag` or `image.digest` says otherwise. `v0.0.1-rc.3` is the first podium release with workload types, `v0.0.1-rc.2` is the first with both modes, `podium drop-schema` and `podium schema export`. Older images lack them |
 | Kubernetes | 1.25 or later |
 | Helm | 3.8 or later |
 

@@ -48,7 +48,6 @@ Agents reach the {{ include "podium.fullname" . }}-agents Service ({{ .Values.ag
   The listeners serve plaintext: the SDK sends an agent's token only over TLS, unless the agent allows
   insecure token transport. Set tls.server.secretName for TLS.
 {{- end }}
-  podium calls each agent at the endpoint it registers, so the agents' endpoints must be reachable from the pods.
 
 {{- if eq $mode "memory" }}
 
