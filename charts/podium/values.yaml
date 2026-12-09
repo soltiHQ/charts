@@ -99,7 +99,7 @@ config:
   # auth:
   #   cookie_secure: always
 
-# TLS on podium's own listeners, tls.server: 8080, 8082 and 50051 (the ops
+# TLS on podium's own listeners, tls.server: 8080 and 50051 (the ops
 # listener stays plain HTTP). The SDK sends an agent's token only over TLS,
 # unless the agent allows otherwise. podium reads the files at start only: a
 # renewed certificate takes effect when the pod restarts. With TLS on 8080, an
@@ -112,16 +112,10 @@ tls:
     # certificate, against which a follower checks the leader's certificate
     # when it forwards a write. cert-manager writes ca.crt for a CA or a
     # self-signed issuer. Set "" for a certificate of a public CA: a follower
-    # then checks the leader against the system roots, or against
-    # SOLTI_TLS_CLIENT_CA_FILE when extraEnv sets it (see the README,
+    # then checks the leader against the system roots (see the README,
     # "Replicas over TLS"). The Secret must hold the key named here, or no pod
     # starts.
     caKey: ca.crt
-    # The agents' CA: with it, the agents' listeners (8082, 50051) require a
-    # client certificate of that CA. The UI never asks for one.
-    clientCA:
-      secretName: ""
-      key: ca.crt
   # Database mode: the name a follower checks the leader's certificate for when
   # it forwards a write, so that the certificate of tls.server must carry it as
   # a DNS name. The replicas share that one certificate, whatever their pod
@@ -187,8 +181,7 @@ dropSchema:
   # limit, plus the time to schedule the pod and pull the image.
   activeDeadlineSeconds: 240
 
-# Extra environment variables, volumes and mounts for the podium container,
-# for tls.client (podium as a client of the agents) for instance.
+# Extra environment variables, volumes and mounts for the podium container.
 extraEnv: []
 extraEnvFrom: []
 extraVolumes: []
@@ -238,16 +231,14 @@ service:
   port: 8080
   annotations: {}
 
-# The agents' listeners: HTTP discovery (8082) and gRPC (50051). Agents outside
-# the cluster need a LoadBalancer or a NodePort here.
+# The agents' gRPC listener (50051): agents call podium's AgentService there.
+# Agents outside the cluster need a LoadBalancer or a NodePort here.
 agents:
   service:
     type: ClusterIP
     annotations: {}
-    discoveryPort: 8082
     grpcPort: 50051
     # For type NodePort or LoadBalancer; empty lets Kubernetes choose.
-    discoveryNodePort: ""
     grpcNodePort: ""
     # Local keeps the agents' source IPs visible to podium.
     externalTrafficPolicy: ""

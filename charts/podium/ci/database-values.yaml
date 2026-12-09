@@ -22,8 +22,6 @@ config:
 tls:
   server:
     secretName: podium-tls
-    clientCA:
-      secretName: agents-ca
 extraEnvFrom:
   - secretRef:
       name: podium-extra-env

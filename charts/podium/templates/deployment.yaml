@@ -104,9 +104,6 @@ spec:
             - name: ops
               containerPort: 8081
               protocol: TCP
-            - name: discovery
-              containerPort: 8082
-              protocol: TCP
             - name: grpc
               containerPort: 50051
               protocol: TCP

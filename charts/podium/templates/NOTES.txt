@@ -28,7 +28,7 @@ First administrator: user admin.
 {{- end }}
 
 Agents reach the {{ include "podium.fullname" . }}-agents Service ({{ .Values.agents.service.type }}):
-  HTTP discovery on {{ .Values.agents.service.discoveryPort }}, gRPC on {{ .Values.agents.service.grpcPort }}.
+  gRPC on {{ .Values.agents.service.grpcPort }}: an agent calls podium's AgentService there with its token.
 {{- if eq .Values.agents.service.type "ClusterIP" }}
   It is reachable from inside the cluster only: agents outside it need agents.service.type LoadBalancer or NodePort.
 {{- end }}
@@ -39,7 +39,7 @@ Agents reach the {{ include "podium.fullname" . }}-agents Service ({{ .Values.ag
   WARNING: no enrollment secret: any host that reaches these ports can enroll a new agent ID.
 {{- end }}
 {{- if .Values.tls.server.secretName }}
-  The listeners serve TLS with the certificate of the Secret {{ .Values.tls.server.secretName }}{{ if .Values.tls.server.clientCA.secretName }}, and the agents' listeners require a client certificate{{ end }}.
+  The listeners serve TLS with the certificate of the Secret {{ .Values.tls.server.secretName }}.
 {{- if eq $mode "database" }}
   A follower checks the leader's certificate for {{ include "podium.forwardServerName" . }}{{ with include "podium.forwardCAKey" . }}, against the Secret's {{ . }}{{ end }}:
   the certificate must carry that name, or every write that reaches a follower answers 502.
