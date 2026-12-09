@@ -61,7 +61,8 @@ The state lives in your Postgres database, which this chart neither runs nor bac
   The schema is migrated by the Job {{ include "podium.hookName" (dict "root" . "component" "migrate") }}, a hook before each install and upgrade.
 {{- else if eq $migrate "external" }}
   The schema is migrated by a tool of your own (migrate.mode: external), before each install and upgrade:
-  a replica whose schema is older than its own refuses to start. podium schema version prints the version
+  a replica refuses a schema older than its own, and an older podium refuses a newer one (the switch to agent pull is one way).
+  podium schema version prints the version
   an image needs, and podium schema export writes its migrations out.
 {{- else }}
   Each replica migrates the schema at start, under a database lock.

@@ -459,28 +459,31 @@ migrated by each `migrate.mode` as before.
 
 Podium `v0.0.1-rc.4` switches agents from push to pull: an agent calls podium's
 gRPC `solti.agent.v1.AgentService` on 50051 with its token, and podium dials no
-agent. The HTTP discovery listener (8082), the agents' CA and podium's client
-certificates are gone; podium refuses `tls.client.*` and
-`tls.server.client_ca_file`, and with them `SOLTI_TLS_CLIENT_*` and
-`SOLTI_TLS_SERVER_CLIENT_CA_FILE`.
+agent. The full list of what changes for podium and its agents is in podium's
+[Upgrading to agent pull](https://github.com/soltihq/podium#upgrading-to-agent-pull);
+the steps below are the chart's part.
 
 - **Values.** Delete `tls.server.clientCA`, `agents.service.discoveryPort` and
   `agents.service.discoveryNodePort`, and any `extraEnv`, `extraVolumes` and
-  `extraVolumeMounts` that carry `SOLTI_TLS_CLIENT_*` files. The
-  chart ignores `clientCA` and the discovery ports when a values file still sets
-  them, but podium refuses to start with a leftover `SOLTI_TLS_CLIENT_*`
-  variable.
-- **Ports.** Drop 8082 from firewalls, Services and probes of your own; the
-  chart's `<release>-agents` Service and the pod no longer expose it.
+  `extraVolumeMounts` that carry `SOLTI_TLS_CLIENT_*` files. The chart ignores
+  `clientCA` and the discovery ports when a values file still sets them, but
+  podium refuses to start with a leftover `SOLTI_TLS_CLIENT_*` variable. The
+  chart's `<release>-agents` Service and the pod no longer expose 8082: drop it
+  from firewalls, Services and probes of your own.
 - **Agents.** Move them to the SDK's `solti-control` 0.0.10, pointed at podium's
   gRPC `:50051` with their token, and remove the agents' CA and client
   certificates and the settings that carried them.
-- **Store identity.** It is created on the first leadership term: until then an
-  agent's polls answer Unavailable, which the SDK retries.
-- **Schema and restart.** Raft mode needs a full stop and start. Database mode
-  adds migration `0003`, which only adds tables: with `migrate.mode: external`,
-  apply it (from `podium schema export --dir DIR` of the new image) before the
-  release.
+- **Restart.** Raft mode needs a full stop and start.
+- **Migration order (database mode).** The release adds migration `0003`: with
+  `migrate.mode: external`, apply it (from `podium schema export --dir DIR` of
+  the new image) right before the release, back to back.
+- **The switch is one way.** Once `0003` is applied the schema is at version 3.
+  This podium refuses an older schema, and an older podium, `v0.0.1-rc.3` and
+  before, refuses this one (`ErrSchemaNewer`): a restart of an old replica, or a
+  revert of the release to the earlier image, cannot start. A rollback needs the
+  database backup taken before the apply, or removing version 3 from
+  `podium_schema_migrations` and dropping the three tables `0003` created, and
+  the revert of the release. Otherwise fix forward.
 - **Pending work.** Let pending deletions and target removals finish with the
   agents online before you upgrade, or remove the leftover tasks on the hosts.
 

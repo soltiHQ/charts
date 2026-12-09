@@ -136,7 +136,8 @@ tls:
 #             then be a role that only reads and writes rows. dropSchema.
 #             onUninstall must stay false: the schema is that tool's to drop.
 # With job and external the replicas get SOLTI_CLUSTER_DATABASE_MIGRATE=false
-# and do not migrate: one whose schema is older than its own refuses to start.
+# and do not migrate: a replica refuses a schema older than its own, and an
+# older podium refuses a newer one.
 # Anything else stops the render.
 migrate:
   mode: start
