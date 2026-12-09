@@ -28,7 +28,7 @@ First administrator: user admin.
 {{- end }}
 
 Agents reach the {{ include "podium.fullname" . }}-agents Service ({{ .Values.agents.service.type }}):
-  HTTP discovery on {{ .Values.agents.service.discoveryPort }}, gRPC on {{ .Values.agents.service.grpcPort }}.
+  gRPC on {{ .Values.agents.service.grpcPort }}: an agent calls podium's AgentService there with its token.
 {{- if eq .Values.agents.service.type "ClusterIP" }}
   It is reachable from inside the cluster only: agents outside it need agents.service.type LoadBalancer or NodePort.
 {{- end }}
@@ -39,7 +39,7 @@ Agents reach the {{ include "podium.fullname" . }}-agents Service ({{ .Values.ag
   WARNING: no enrollment secret: any host that reaches these ports can enroll a new agent ID.
 {{- end }}
 {{- if .Values.tls.server.secretName }}
-  The listeners serve TLS with the certificate of the Secret {{ .Values.tls.server.secretName }}{{ if .Values.tls.server.clientCA.secretName }}, and the agents' listeners require a client certificate{{ end }}.
+  The listeners serve TLS with the certificate of the Secret {{ .Values.tls.server.secretName }}.
 {{- if eq $mode "database" }}
   A follower checks the leader's certificate for {{ include "podium.forwardServerName" . }}{{ with include "podium.forwardCAKey" . }}, against the Secret's {{ . }}{{ end }}:
   the certificate must carry that name, or every write that reaches a follower answers 502.
@@ -48,7 +48,6 @@ Agents reach the {{ include "podium.fullname" . }}-agents Service ({{ .Values.ag
   The listeners serve plaintext: the SDK sends an agent's token only over TLS, unless the agent allows
   insecure token transport. Set tls.server.secretName for TLS.
 {{- end }}
-  podium calls each agent at the endpoint it registers, so the agents' endpoints must be reachable from the pods.
 
 {{- if eq $mode "memory" }}
 
@@ -62,7 +61,8 @@ The state lives in your Postgres database, which this chart neither runs nor bac
   The schema is migrated by the Job {{ include "podium.hookName" (dict "root" . "component" "migrate") }}, a hook before each install and upgrade.
 {{- else if eq $migrate "external" }}
   The schema is migrated by a tool of your own (migrate.mode: external), before each install and upgrade:
-  a replica whose schema is older than its own refuses to start. podium schema version prints the version
+  a replica refuses a schema older than its own, and an older podium refuses a newer one (the switch to agent pull is one way).
+  podium schema version prints the version
   an image needs, and podium schema export writes its migrations out.
 {{- else }}
   Each replica migrates the schema at start, under a database lock.

@@ -7,8 +7,8 @@
 #           replicas hold no state: one of them leads, through a lease row, and
 #           runs the leader-only work, and the others forward their writes to it.
 #
-# The image defaults to the chart's appVersion, v0.0.1-rc.3, the first podium
-# release with workload types. v0.0.1-rc.2 is the first with both modes, podium
+# The image defaults to the chart's appVersion, v0.0.1-rc.4. v0.0.1-rc.3 is the first
+# podium release with workload types, v0.0.1-rc.2 is the first with both modes, podium
 # drop-schema and podium schema export. Older images lack them: image.tag or
 # image.digest picks another, v0.0.1-rc.2 or later.
 #
@@ -99,7 +99,7 @@ config:
   # auth:
   #   cookie_secure: always
 
-# TLS on podium's own listeners, tls.server: 8080, 8082 and 50051 (the ops
+# TLS on podium's own listeners, tls.server: 8080 and 50051 (the ops
 # listener stays plain HTTP). The SDK sends an agent's token only over TLS,
 # unless the agent allows otherwise. podium reads the files at start only: a
 # renewed certificate takes effect when the pod restarts. With TLS on 8080, an
@@ -112,16 +112,10 @@ tls:
     # certificate, against which a follower checks the leader's certificate
     # when it forwards a write. cert-manager writes ca.crt for a CA or a
     # self-signed issuer. Set "" for a certificate of a public CA: a follower
-    # then checks the leader against the system roots, or against
-    # SOLTI_TLS_CLIENT_CA_FILE when extraEnv sets it (see the README,
+    # then checks the leader against the system roots (see the README,
     # "Replicas over TLS"). The Secret must hold the key named here, or no pod
     # starts.
     caKey: ca.crt
-    # The agents' CA: with it, the agents' listeners (8082, 50051) require a
-    # client certificate of that CA. The UI never asks for one.
-    clientCA:
-      secretName: ""
-      key: ca.crt
   # Database mode: the name a follower checks the leader's certificate for when
   # it forwards a write, so that the certificate of tls.server must carry it as
   # a DNS name. The replicas share that one certificate, whatever their pod
@@ -142,7 +136,8 @@ tls:
 #             then be a role that only reads and writes rows. dropSchema.
 #             onUninstall must stay false: the schema is that tool's to drop.
 # With job and external the replicas get SOLTI_CLUSTER_DATABASE_MIGRATE=false
-# and do not migrate: one whose schema is older than its own refuses to start.
+# and do not migrate: a replica refuses a schema older than its own, and an
+# older podium refuses a newer one.
 # Anything else stops the render.
 migrate:
   mode: start
@@ -187,8 +182,7 @@ dropSchema:
   # limit, plus the time to schedule the pod and pull the image.
   activeDeadlineSeconds: 240
 
-# Extra environment variables, volumes and mounts for the podium container,
-# for tls.client (podium as a client of the agents) for instance.
+# Extra environment variables, volumes and mounts for the podium container.
 extraEnv: []
 extraEnvFrom: []
 extraVolumes: []
@@ -238,16 +232,14 @@ service:
   port: 8080
   annotations: {}
 
-# The agents' listeners: HTTP discovery (8082) and gRPC (50051). Agents outside
-# the cluster need a LoadBalancer or a NodePort here.
+# The agents' gRPC listener (50051): agents call podium's AgentService there.
+# Agents outside the cluster need a LoadBalancer or a NodePort here.
 agents:
   service:
     type: ClusterIP
     annotations: {}
-    discoveryPort: 8082
     grpcPort: 50051
     # For type NodePort or LoadBalancer; empty lets Kubernetes choose.
-    discoveryNodePort: ""
     grpcNodePort: ""
     # Local keeps the agents' source IPs visible to podium.
     externalTrafficPolicy: ""
@@ -316,6 +308,13 @@ securityContext:
     drop:
       - ALL
 
+# In memory mode podium holds task logs in heap: about 3-6 times
+# config.history.logs.max_bytes (measured), about 290 MiB at its 64 MiB default.
+# Neither the chart nor podium sets GOMEMLIMIT, and with Go's default GC the heap
+# can grow to about twice the live heap, so the default 512Mi limit can be passed.
+# Raise limits.memory, or lower config.history.logs.max_bytes, or set GOMEMLIMIT
+# below limits.memory through extraEnv. The database mode keeps logs in Postgres,
+# and this does not apply.
 resources:
   requests:
     cpu: 100m

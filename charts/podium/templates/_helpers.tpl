@@ -274,10 +274,6 @@ literal or from the ConfigMap.
 {{- end }}
 {{- end }}
 {{- end }}
-{{- if $v.tls.server.clientCA.secretName }}
-- name: SOLTI_TLS_SERVER_CLIENT_CA_FILE
-  value: /etc/podium-tls/client-ca/{{ $v.tls.server.clientCA.key }}
-{{- end }}
 {{- with $v.extraEnv }}
 {{ toYaml . }}
 {{- end }}
@@ -291,11 +287,6 @@ literal or from the ConfigMap.
 {{- if .Values.tls.server.secretName }}
 - name: tls-server
   mountPath: /etc/podium-tls/server
-  readOnly: true
-{{- end }}
-{{- if .Values.tls.server.clientCA.secretName }}
-- name: tls-client-ca
-  mountPath: /etc/podium-tls/client-ca
   readOnly: true
 {{- end }}
 {{- with .Values.extraVolumeMounts }}
@@ -323,14 +314,6 @@ literal or from the ConfigMap.
       - key: {{ $caKey }}
         path: {{ $caKey }}
 {{- end }}
-{{- end }}
-{{- if $v.tls.server.clientCA.secretName }}
-- name: tls-client-ca
-  secret:
-    secretName: {{ $v.tls.server.clientCA.secretName }}
-    items:
-      - key: {{ $v.tls.server.clientCA.key }}
-        path: {{ $v.tls.server.clientCA.key }}
 {{- end }}
 {{- with $v.extraVolumes }}
 {{ toYaml . }}

@@ -36,13 +36,6 @@ spec:
   selector:
     {{- include "podium.selectorLabels" . | nindent 4 }}
   ports:
-    - name: discovery
-      port: {{ .Values.agents.service.discoveryPort }}
-      targetPort: discovery
-      protocol: TCP
-      {{- with .Values.agents.service.discoveryNodePort }}
-      nodePort: {{ . }}
-      {{- end }}
     - name: grpc
       port: {{ .Values.agents.service.grpcPort }}
       targetPort: grpc

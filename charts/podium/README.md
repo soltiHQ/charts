@@ -13,7 +13,7 @@ state lives; nothing moves from one to the other.
 
 | | |
 | -- | -- |
-| Image | `ghcr.io/soltihq/podium`, the chart's `appVersion` (`v0.0.1-rc.3`, the first podium release with workload types) unless `image.tag` or `image.digest` says otherwise. `v0.0.1-rc.2` is the first with both modes, `podium drop-schema` and `podium schema export`. Older images lack them |
+| Image | `ghcr.io/soltihq/podium`, the chart's `appVersion` (`v0.0.1-rc.4`) unless `image.tag` or `image.digest` says otherwise. `v0.0.1-rc.3` is the first podium release with workload types, `v0.0.1-rc.2` is the first with both modes, `podium drop-schema` and `podium schema export`. Older images lack them |
 | Kubernetes | 1.25 or later |
 | Helm | 3.8 or later |
 
@@ -115,10 +115,7 @@ helm install podium oci://ghcr.io/soltihq/charts/podium --version <version> \
   which names that Service whatever their pod IPs, as in
   [Replicas over TLS](#replicas-over-tls). A follower that cannot verify the
   leader answers 502 to the write and logs why, at ERROR (`write not forwarded
-  to the leader`). With `tls.server.clientCA`, every sync a follower forwards
-  also needs a `tls.client` certificate from the agents' CA, through `extraEnv`
-  (`SOLTI_TLS_CLIENT_CERT_FILE`, `SOLTI_TLS_CLIENT_KEY_FILE`). The chart issues
-  neither certificate. At a rolling update a follower whose forward reaches no
+  to the leader`). At a rolling update a follower whose forward reaches no
   leader, as the leader's pod is gone, waits up to 3 seconds for the next leader
   and sends the write there. With `config.auth.rotate_refresh: true` a browser's
   refresh on a replica that does not lead answers 503, so route browsers to the
@@ -170,12 +167,12 @@ helm install podium oci://ghcr.io/soltihq/charts/podium --version <version> \
 
 ## Agents
 
-Agents sync with podium over the `<release>-agents` Service: HTTP discovery on
-8082 and gRPC on 50051. It is a ClusterIP Service by default; agents outside the
-cluster need `agents.service.type` `LoadBalancer` or `NodePort`, and
-`agents.service.externalTrafficPolicy: Local` keeps their source IPs. podium
-also calls each agent at the endpoint the agent registers, so the agents'
-endpoints must be reachable from the pod.
+Agents call podium's gRPC `solti.agent.v1.AgentService` on 50051 of the
+`<release>-agents` Service, each with its token; podium connects to no agent, so
+nothing on the hosts needs to be reachable from the pod. It is a ClusterIP
+Service by default; agents outside the cluster need `agents.service.type`
+`LoadBalancer` or `NodePort`, and `agents.service.externalTrafficPolicy: Local`
+keeps their source IPs.
 
 With the enrollment secret set, an agent enrolls only with the token podium
 derives for its ID. Derive one with the binary in the pod, which reads the
@@ -187,10 +184,10 @@ kubectl -n podium exec deploy/podium -- /podium agent-token agent-1
 
 The SDK sends the token only over TLS unless the agent allows insecure token
 transport, so give podium a certificate: `tls.server.secretName` names a
-`kubernetes.io/tls` Secret, cert-manager's for example, and puts TLS on 8080,
-8082 and 50051. `tls.server.clientCA` makes the agents' listeners require a
-client certificate of the agents' CA as well. podium reads the files at start
-only: restart the pod after a renewal. The chart refuses to render without an
+`kubernetes.io/tls` Secret, cert-manager's for example, and puts TLS on 8080
+and 50051. The agents present no client certificate: their token is their
+credential. podium reads the files at start only: restart the pod after a
+renewal. The chart refuses to render without an
 enrollment secret unless `secrets.allowOpenEnrollment` is `true`, as without
 one any host that reaches the agents' listeners can enroll a new agent ID.
 
@@ -222,11 +219,7 @@ cert-manager writes the issuer's CA to `ca.crt`, the default of
 `tls.server.caKey`. A certificate of a public CA, from an ACME issuer say, has
 no `ca.crt`: set `tls.server.caKey: ""` and, as `tls.forwardServerName`, a name
 of the certificate. The replicas then verify each other against the system
-roots, unless `extraEnv` sets `SOLTI_TLS_CLIENT_CA_FILE` for agents of a private
-CA: they fall back to that CA, and every write that reaches a follower fails.
-In that case set `SOLTI_TLS_FORWARD_CA_FILE` to
-`/etc/ssl/certs/ca-certificates.crt`, the system roots of podium's image, in
-`extraEnv` too.
+roots.
 
 A Secret without the key that `tls.server.caKey` names fails the volume mount
 (`references non-existent secret key`): no pod starts, neither the replicas nor
@@ -269,7 +262,7 @@ without a value, stops it at start, with the line. The environment wins over
 the file, and each setting the environment overrides is logged at INFO. The
 chart sets `SOLTI_CLUSTER_BACKEND`, in the database mode the database URLs
 and the advertise address as well, and the image sets `SOLTI_OPS_ADDR=:8081`. The chart assumes podium's default listener ports: 8080,
-8081, 8082 and 50051. See
+8081 and 50051. See
 [every setting](https://github.com/soltiHQ/podium/blob/main/internal/config/README.md#every-setting).
 
 ## Containers beside podium
@@ -462,6 +455,38 @@ migrated by each `migrate.mode` as before.
   0.0.9 or later. Agent listeners and ports are unchanged.
 - **Nothing to migrate.** There are no specs of the earlier shape to carry over.
 
+### Upgrading to agent pull
+
+Podium `v0.0.1-rc.4` switches agents from push to pull: an agent calls podium's
+gRPC `solti.agent.v1.AgentService` on 50051 with its token, and podium dials no
+agent. The full list of what changes for podium and its agents is in podium's
+[Upgrading to agent pull](https://github.com/soltihq/podium#upgrading-to-agent-pull);
+the steps below are the chart's part.
+
+- **Values.** Delete `tls.server.clientCA`, `agents.service.discoveryPort` and
+  `agents.service.discoveryNodePort`, and any `extraEnv`, `extraVolumes` and
+  `extraVolumeMounts` that carry `SOLTI_TLS_CLIENT_*` files. The chart ignores
+  `clientCA` and the discovery ports when a values file still sets them, but
+  podium refuses to start with a leftover `SOLTI_TLS_CLIENT_*` variable. The
+  chart's `<release>-agents` Service and the pod no longer expose 8082: drop it
+  from firewalls, Services and probes of your own.
+- **Agents.** Move them to the SDK's `solti-control` 0.0.10, pointed at podium's
+  gRPC `:50051` with their token, and remove the agents' CA and client
+  certificates and the settings that carried them.
+- **Restart.** Raft mode needs a full stop and start.
+- **Migration order (database mode).** The release adds migration `0003`: with
+  `migrate.mode: external`, apply it (from `podium schema export --dir DIR` of
+  the new image) right before the release, back to back.
+- **The switch is one way.** Once `0003` is applied the schema is at version 3.
+  This podium refuses an older schema, and an older podium, `v0.0.1-rc.3` and
+  before, refuses this one (`ErrSchemaNewer`): a restart of an old replica, or a
+  revert of the release to the earlier image, cannot start. A rollback needs the
+  database backup taken before the apply, or removing version 3 from
+  `podium_schema_migrations` and dropping the three tables `0003` created, and
+  the revert of the release. Otherwise fix forward.
+- **Pending work.** Let pending deletions and target removals finish with the
+  agents online before you upgrade, or remove the leftover tasks on the hosts.
+
 ### From the StatefulSet chart
 
 The earlier chart, `podium-chart`, ran a StatefulSet with a PersistentVolumeClaim
@@ -559,14 +584,14 @@ migrates it.
 | `dropSchema.onUninstall`, `dropSchema.wait`, `dropSchema.activeDeadlineSeconds` | `false`, `2m`, `240` | Database mode: `podium drop-schema` as a post-delete hook, which drops podium's tables, and all of its data, at `helm uninstall` ([Uninstall](#uninstall)). |
 | `secrets.allowOpenEnrollment` | `false` | Allows running without an enrollment secret. |
 | `config` | log at info as JSON, `shutdown_delay: 5s`, `shutdown_timeout: 15s` | podium's `podium.yaml`. |
-| `tls.server.secretName`, `tls.server.clientCA.secretName` | `""` | TLS on 8080, 8082 and 50051; client certificates for agents. |
+| `tls.server.secretName` | `""` | TLS on 8080 and 50051. |
 | `tls.server.caKey`, `tls.forwardServerName` | `ca.crt`, `""` | Database mode: the CA in that Secret, and the name, the UI Service's by default, against which and for which a follower checks the leader ([Replicas over TLS](#replicas-over-tls)). |
 | `service.type`, `service.port` | `ClusterIP`, `8080` | The UI and the API. |
-| `agents.service.type` | `ClusterIP` | HTTP discovery on 8082, gRPC on 50051. |
+| `agents.service.type` | `ClusterIP` | The agents' gRPC listener, 50051. |
 | `ops.service.enabled` | `true` | The ops listener's Service, for scraping and `helm test`. |
 | `ingress.enabled` | `false` | The UI's Ingress. |
 | `metrics.serviceMonitor.enabled` | `false` | A ServiceMonitor on the ops Service. |
-| `extraEnv`, `extraEnvFrom`, `extraVolumes`, `extraVolumeMounts` | `[]` | `tls.client` files, for instance. |
+| `extraEnv`, `extraEnvFrom`, `extraVolumes`, `extraVolumeMounts` | `[]` | Extra environment, volumes and mounts for podium. |
 | `initContainers`, `extraContainers` | `[]` | Containers before and beside podium; an init container with `restartPolicy: Always` is a native sidecar, Kubernetes 1.29 or later ([Containers beside podium](#containers-beside-podium)). |
 | `hooks.initContainers`, `hooks.serviceAccountName` | `null`, `""` | The hook Jobs' init containers, `initContainers` when null, and their ServiceAccount, `serviceAccount.name` with `serviceAccount.create: false` when empty, the namespace's `default` otherwise. |
 | `hooks.podAnnotations`, `hooks.podLabels`, `hooks.nodeSelector`, `hooks.affinity`, `hooks.tolerations` | `null` | The hook Jobs' pods' own, instead of the replicas' when set, even empty. |
@@ -575,5 +600,5 @@ migrates it.
 | `lifecycle` | `{}` | The podium container's lifecycle hooks. |
 | `hostAliases`, `dnsPolicy`, `dnsConfig` | `[]`, `""`, `{}` | Name resolution of the replicas and the hook Jobs. |
 | `extraObjects` | `[]` | Manifests of your own, rendered as templates of the release. |
-| `resources` | requests 100m and 128Mi, limit 512Mi | |
+| `resources` | requests 100m and 128Mi, limit 512Mi | In memory mode task logs take about 3-6 times `config.history.logs.max_bytes` in heap, about 290 MiB at the 64 MiB default. The chart sets no `GOMEMLIMIT`, and with Go's default GC the heap can grow to about twice the live heap, so the default limit can be passed: raise `resources.limits.memory`, lower `config.history.logs.max_bytes`, or set `GOMEMLIMIT` below the limit through `extraEnv`. The database mode keeps logs in Postgres. |
 | `terminationGracePeriodSeconds` | `60` | Covers the delay, the timeout and the store's close. |

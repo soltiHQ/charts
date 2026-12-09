@@ -6,8 +6,6 @@ secrets:
 tls:
   server:
     secretName: podium-tls
-    clientCA:
-      secretName: agents-ca
 agents:
   service:
     type: LoadBalancer
@@ -22,14 +20,3 @@ ingress:
 metrics:
   serviceMonitor:
     enabled: true
-extraVolumes:
-  - name: client-tls
-    secret:
-      secretName: podium-client-tls
-extraVolumeMounts:
-  - name: client-tls
-    mountPath: /etc/podium-tls/client
-    readOnly: true
-extraEnv:
-  - name: SOLTI_TLS_CLIENT_CA_FILE
-    value: /etc/podium-tls/client/ca.crt
