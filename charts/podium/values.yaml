@@ -308,10 +308,13 @@ securityContext:
     drop:
       - ALL
 
-# In the memory and raft modes podium holds task logs in heap: about 3-5 times
+# In memory mode podium holds task logs in heap: about 3-6 times
 # config.history.logs.max_bytes (measured), about 290 MiB at its 64 MiB default.
-# Size limits.memory for it, or lower config.history.logs.max_bytes. The database
-# mode keeps logs in Postgres, and this does not apply.
+# Neither the chart nor podium sets GOMEMLIMIT, and with Go's default GC the heap
+# can grow to about twice the live heap, so the default 512Mi limit can be passed.
+# Raise limits.memory, or lower config.history.logs.max_bytes, or set GOMEMLIMIT
+# below limits.memory through extraEnv. The database mode keeps logs in Postgres,
+# and this does not apply.
 resources:
   requests:
     cpu: 100m

@@ -600,5 +600,5 @@ migrates it.
 | `lifecycle` | `{}` | The podium container's lifecycle hooks. |
 | `hostAliases`, `dnsPolicy`, `dnsConfig` | `[]`, `""`, `{}` | Name resolution of the replicas and the hook Jobs. |
 | `extraObjects` | `[]` | Manifests of your own, rendered as templates of the release. |
-| `resources` | requests 100m and 128Mi, limit 512Mi | In the memory and raft modes task logs take about 3-5 times `config.history.logs.max_bytes` in heap, about 290 MiB at the 64 MiB default: size `resources.limits.memory` for it, or lower `config.history.logs.max_bytes`. The database mode keeps logs in Postgres. |
+| `resources` | requests 100m and 128Mi, limit 512Mi | In memory mode task logs take about 3-6 times `config.history.logs.max_bytes` in heap, about 290 MiB at the 64 MiB default. The chart sets no `GOMEMLIMIT`, and with Go's default GC the heap can grow to about twice the live heap, so the default limit can be passed: raise `resources.limits.memory`, lower `config.history.logs.max_bytes`, or set `GOMEMLIMIT` below the limit through `extraEnv`. The database mode keeps logs in Postgres. |
 | `terminationGracePeriodSeconds` | `60` | Covers the delay, the timeout and the store's close. |
